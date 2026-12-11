@@ -25,7 +25,8 @@ int g_eof_reached = 0;
 %type <cmd> simple_cmd
 
 %destructor { free($$); } <str>
-%destructor { free_command($$); } <cmd> \%destructor { free_pipeline($$); } <pipe>
+%destructor { free_command($$); } <cmd>
+%destructor { free_pipeline($$); } <pipe>
 
 %%
 
@@ -50,11 +51,46 @@ line:
     | command_line
     {
         /* Handle command followed immediately by Ctrl+D (EOF) */
-        g_parsed_pipeline = $1; g_eof_reached = 1; YYACCEPT; } \vert{} error NEWLINE { /* Recover cleanly on syntax error without terminating minishell */ yyerrok; g_parsed_pipeline = NULL; YYACCEPT; } \vert{} error { /* Recover cleanly if syntax error occurs right before EOF */ yyerrok; g_eof_reached = 1; g_parsed_pipeline = NULL; YYACCEPT; } ;  command_line: pipeline { $$ = $1;
+        g_parsed_pipeline = $1;
+        g_eof_reached = 1;
+        YYACCEPT;
+    }
+    | error NEWLINE
+    {
+        /* Recover cleanly on syntax error without terminating minishell */
+        yyerrok;
+        g_parsed_pipeline = NULL;
+        YYACCEPT;
+    }
+    | error
+    {
+        /* Recover cleanly if syntax error occurs right before EOF */
+        yyerrok;
+        g_eof_reached = 1;
+        g_parsed_pipeline = NULL;
+        YYACCEPT;
+    }
+    ;
+
+command_line:
+    pipeline
+    {
+        $$ = $1;
     }
     | pipeline BACKGROUND
     {
-        $1->background = 1; $$ = $1; } \vert{} WORD ASSIGN WORD { $$ = create_assignment($1, $3); free($1); free($3); } \vert{} WORD ASSIGN { $$ = create_assignment($1, "");
+        $1->background = 1;
+        $$ = $1;
+    }
+    | WORD ASSIGN WORD
+    {
+        $$ = create_assignment($1, $3);
+        free($1);
+        free($3);
+    }
+    | WORD ASSIGN
+    {
+        $$ = create_assignment($1, "");
         free($1);
     }
     ;
@@ -62,30 +98,45 @@ line:
 pipeline:
     simple_cmd
     {
-        $$ = create_pipeline($1, NULL); } \vert{} simple_cmd PIPE simple_cmd { $$
-= create_pipeline($1, $3); } ;  simple_cmd: WORD { $$ = create_command($1);
+        $$ = create_pipeline($1, NULL);
+    }
+    | simple_cmd PIPE simple_cmd
+    {
+        $$ = create_pipeline($1, $3);
+    }
+    ;
+
+simple_cmd:
+    WORD
+    {
+        $$ = create_command($1);
         free($1);
     }
     | simple_cmd WORD
     {
-        add_argument($1, $2); free($2); $$ = $1;
+        add_argument($1, $2);
+        free($2);
+        $$ = $1;
     }
     | simple_cmd REDIR_IN WORD
     {
         free($1->input_file);
-        $1->input_file = $3; $$ = $1;
+        $1->input_file = $3;
+        $$ = $1;
     }
     | simple_cmd REDIR_OUT WORD
     {
         free($1->output_file);
         $1->output_file = $3;
-        $1->append_output = 0; $$ = $1;
+        $1->append_output = 0;
+        $$ = $1;
     }
     | simple_cmd REDIR_APPEND WORD
     {
         free($1->output_file);
         $1->output_file = $3;
-        $1->append_output = 1; $$ = $1;
+        $1->append_output = 1;
+        $$ = $1;
     }
     ;
 
