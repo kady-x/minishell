@@ -62,14 +62,6 @@ line:
         g_parsed_pipeline = NULL;
         YYACCEPT;
     }
-    | error
-    {
-        /* Recover cleanly if syntax error occurs right before EOF */
-        yyerrok;
-        g_eof_reached = 1;
-        g_parsed_pipeline = NULL;
-        YYACCEPT;
-    }
     ;
 
 command_line:
@@ -143,5 +135,5 @@ simple_cmd:
 %%
 
 void yyerror(const char *s) {
-    fprintf(stderr, "minishell: syntax error: %s\n", s);
+    fprintf(stderr, "minishell: %s\n", s);
 }
